@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Payment</title>
+    <link rel="stylesheet" href="css/style.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f4f4;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 600px;
+            margin: 50px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        p, li {
+            font-size: 16px;
+            color: #555;
+        }
+        ul {
+            padding-left: 20px;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            margin-top: 20px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        button:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Payment Page</h1>
+        <div id="orderDetails"></div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const orderId = urlParams.get('order_id');
+        const totalAmount = parseFloat(urlParams.get('total_amount'));
+        const quantity = parseInt(urlParams.get('quantity'));
+
+        localStorage.removeItem('cart');
+        localStorage.removeItem('orderSummary');
+
+
+        if (!orderId || isNaN(totalAmount) || isNaN(quantity)) {
+            document.getElementById('orderDetails').innerHTML = '<p>No order details found.</p>';
+        } else {
+            document.getElementById('orderDetails').innerHTML = `
+                <p><strong>Order ID:</strong> ${orderId}</p>
+                <p><strong>Total Quantity:</strong> ${quantity}</p>
+                <p><strong>Total Amount:</strong> $${totalAmount.toFixed(2)}</p>
+                <p>Order details have been saved. Proceed to payment.</p>
+                <button onclick="confirmPayment()">Pay Now</button>
+            `;
+        }
+
+        function confirmPayment() {
+            const customerId = sessionStorage.getItem('customer_id');
+            if (!customerId) {
+                alert('Please log in to make a payment.');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            if (!orderId || isNaN(totalAmount)) {
+                alert("No order details available for payment.");
+                return;
+            }
+
+            const today = new Date();
+            const paymentDate = today.toISOString().split('T')[0];
+
+            const paymentId = 'PAY-' + Date.now() + '-' + Math.floor(Math.random() * 1000); 
+
+            const paymentData = {
+                payment_id: paymentId,
+                order_id: orderId, 
+                amount: totalAmount,
+                payment_date: paymentDate
+            };
+
+            fetch('process_payment.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(paymentData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Payment Successful! Payment recorded.');
+                    window.location.href = 'index.html';
+                } else {
+                    alert('Error recording payment: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred while processing the payment.');
+            });
+        }
+    </script>
+</body>
+</html>

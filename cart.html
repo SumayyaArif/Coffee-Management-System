@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Your Cart</title>
+    <link rel="stylesheet" href="css/style.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f4f4;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 800px;
+            margin: 50px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .cart-item {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        .cart-item img {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 5px;
+            margin-right: 20px;
+        }
+        .cart-item p {
+            flex: 1;
+            margin: 0;
+            color: #555;
+        }
+        .remove-btn {
+            background: #ff4d4d;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .remove-btn:hover {
+            background: #e60000;
+        }
+        .cart-summary {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 5px;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            margin-top: 20px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Your Cart</h1>
+    <div id="cartItems"></div>
+    <div id="cartSummary" class="cart-summary"></div>
+    <button onclick="checkout()">Proceed to Checkout</button>
+</div>
+
+<script>
+    function loadCart() {
+        let cart = JSON.parse(localStorage.getItem('cart')) || [];
+        let output = '';
+        let total = 0;
+
+        if (cart.length === 0) {
+            output = '<p>Your cart is empty.</p>';
+        } else {
+            cart.forEach((item, index) => {
+                total += item.price * item.quantity;
+                output += `
+                    <div class="cart-item">
+                        <img src="${item.image}" alt="${item.name}">
+                        <p><strong>${item.name}</strong> - $${item.price} x ${item.quantity}</p>
+                        <button class="remove-btn" onclick="removeItem(${index})">Remove</button>
+                    </div>
+                `;
+            });
+        }
+
+        document.getElementById('cartItems').innerHTML = output;
+        document.getElementById('cartSummary').innerHTML = `
+            <p><strong>Total Items:</strong> ${cart.length}</p>
+            <p><strong>Total Amount:</strong> $${total.toFixed(2)}</p>
+        `;
+    }
+
+    function removeItem(index) {
+        let cart = JSON.parse(localStorage.getItem('cart')) || [];
+        cart.splice(index, 1);
+        localStorage.setItem('cart', JSON.stringify(cart));
+        loadCart();
+    }
+
+    function checkout() {
+        let cart = JSON.parse(localStorage.getItem('cart')) || [];
+        if (cart.length === 0) {
+            alert("Your cart is empty.");
+            return;
+        }
+
+        const customerId = sessionStorage.getItem('customer_id');
+        if (!customerId) {
+            alert('Please log in to proceed to checkout.');
+            window.location.href = 'login.html';
+            return;
+        }
+
+        const timestamp = Date.now().toString().slice(-6);
+        const randomNum = Math.floor(Math.random() * 100).toString().padStart(2, '0');
+        const orderId = `ORD-${timestamp}${randomNum}`;
+
+        const quantity = cart.reduce((sum, item) => sum + item.quantity, 0);
+        const totalAmount = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+        const today = new Date();
+        const orderDate = today.toISOString().split('T')[0];
+
+        const orderDataForServer = {
+            order_id: orderId,
+            items: cart, 
+            quantity: quantity,
+            total_amount: totalAmount,
+            order_date: orderDate
+        };
+
+        fetch('process_order.php', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(orderDataForServer)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                
+                window.location.href = `payment.html?order_id=${orderId}&total_amount=${totalAmount.toFixed(2)}&quantity=${quantity}`;
+            } else {
+                alert('Error placing order: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while placing the order.');
+        });
+    }
+
+    loadCart();
+</script>
+</body>
+</html>
